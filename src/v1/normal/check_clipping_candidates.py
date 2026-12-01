@@ -1,43 +1,5 @@
-"""
-==============================================================================
-check_clipping_candidates.py — normal WAV peak 경고 파일의 clipping 정밀 검사
-==============================================================================
-
-[이 파일의 역할]
-- normal QC에서 peak가 0.999 이상으로 표시된 WAV 파일을 다시 검사한다.
-- 단순 최대 peak가 아니라, 최대 진폭 근처의 샘플이 연속적으로 반복되는
-  plateau(평평한 파형) 구간이 있는지 확인하여 clipping 가능성을 판단한다.
-- 이 결과로 파일을 삭제·변환·재생성하지 않으며, 검토용 CSV만 만든다.
-
-[입력]
-- metadata/normal_qc.csv: normal WAV 1차 기술 QC 결과
-- audio/normal_energy/: normal WAV 원본 파일
-
-[처리]
-- 1차 QC에서 possible_clip_peak 경고를 받은 파일만 불러온다.
-- 각 파일에서 절대 진폭이 peak의 99.5% 이상인 샘플을 찾는다.
-- 해당 샘플이 2개 이상 연속된 구간의 개수와 가장 긴 구간 길이를 계산한다.
-- 연속 구간이 30 ms 이상이면 clipping REVIEW 후보로 표시한다.
-
-[출력]
-- metadata/clipping_check.csv: 파일별 peak, 연속 peak 구간 통계, 판정 결과
-- 터미널: PASS / REVIEW 개수와 REVIEW 파일 목록
-
-[주의]
-- 이 스크립트는 clipping 가능성을 자동 표시하는 기술 QC다.
-- peak가 1.0에 가깝더라도, 연속 plateau가 없으면 clipping으로 확정하지 않는다.
-- 99.5% peak 근접값과 30 ms 기준은 Harvilla & Stern의 연속 최대진폭 검사 및
-  Barredo Arrieta et al.의 가청 clipping 구간 논의를 참고한 보수적 검토 기준이다.
-- REVIEW 파일은 재생성 전 반드시 파형 확인 또는 청취 확인이 필요하다.
-
-근거:
-- Barredo Arrieta, A., et al. (2017). Monitoring of audio visual quality by
-  key indicators: Detection of selected audio and audiovisual artefacts.
-  Multimedia Tools and Applications. https://doi.org/10.1007/s11042-017-4454-y
-- Harvilla, M. J. & Stern, R. M. (2021). Nonlinear waveform distortion:
-  Assessment and detection of clipping on speech data and systems.
-  https://par.nsf.gov/servlets/purl/10298338
-==============================================================================
+"""합성 v1 · 정상 — 최대 진폭이 큰 파일만 다시 열어 소리가 잘렸는지(clipping) 정밀하게 검사한다.
+음성은 고치지 않고 결과만 저장한다.
 """
 
 from __future__ import annotations

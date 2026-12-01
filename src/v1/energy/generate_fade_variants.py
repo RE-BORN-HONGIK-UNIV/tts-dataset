@@ -1,52 +1,6 @@
-"""
-==============================================================================
-generate_fade_variants.py — synthetic v1 energy_fade_in/out 파생 WAV 852개 생성
-==============================================================================
-
-[이 파일의 역할]
-- QC를 통과한 normal_energy 원본 WAV 426개를 읽습니다.
-- 각 원본에서 energy_fade_in 1개와 energy_fade_out 1개를 파생 생성합니다.
-- normal 원본은 수정하거나 덮어쓰지 않습니다.
-- 전체 실행 시 총 426 × 2 = 852개의 파생 WAV를 만듭니다.
-- --smoke-test 실행 시에는 6개 strength 층에서 원본 1개씩만 골라
-  fade-in/out 총 12개를 먼저 생성합니다.
-
-[입력]
-- audio/normal_energy/: normal 원본 WAV 426개
-- 원본 파일명 형식: spkS001__sent_01__normal_energy.wav
-
-[처리]
-- 12.0–18.0 dB 범위를 1 dB 폭의 6개 층으로 나눕니다.
-- 각 층에서 71개씩 uniform random strength를 생성합니다.
-- 생성한 426개 strength를 고정 seed로 섞어 정렬된 원본 파일에 배정합니다.
-- 같은 normal 원본에서 만든 fade-in과 fade-out은 같은 strength_db를 사용합니다.
-- cosine-shaped dB envelope으로 에너지를 점진적으로 증가 또는 감소시킵니다.
-- gain은 0 dB를 넘지 않도록 attenuation만 적용합니다.
-- 파생본 peak가 안전 범위를 넘으면 안전 정규화를 적용합니다.
-- 이미 정상 생성된 파생 WAV는 skip하므로 중단 후 재실행할 수 있습니다.
-- 파일별 strength, 층, 생성 결과를 CSV에 기록합니다.
-
-[출력]
-- audio/energy_fade_in/: energy_fade_in WAV 426개
-- audio/energy_fade_out/: energy_fade_out WAV 426개
-- metadata/fade_strength_manifest.csv: 파일별 strength·층·seed 기록
-- metadata/fade_generation_log.csv: 생성·skip·실패 로그
-
-[주의]
-- fade-in/out은 진폭 포락선을 조절한 신호 처리 기반 합성 라벨입니다.
-- 실제 면접 불안도, 실제 고립청년의 발화 특성 또는 임상 상태를 뜻하지 않습니다.
-- 12.0–18.0 dB는 기존 pilot 생성·QC를 바탕으로 한 프로젝트 내부 잠정 범위입니다.
-- 이는 실제 발화의 보편적·임상적 판정 임계값이 아닙니다.
-- 생성 후에는 별도 QC로 파일 수, 포맷, 길이, 에너지 방향성, clipping을 검증해야 합니다.
-
-[파라미터 근거]
-- PCM 진폭의 dB 변환은 dB = 20 log10(A_out / A_in)을 사용합니다.
-  감쇠 dB를 선형 gain으로 변환할 때는 gain = 10^(dB / 20)을 사용합니다.
-  출처: CMU Music, Loudness Concepts & Panning Laws.
-  https://www.cs.cmu.edu/~music/icm-online/readings/panlaws/
-- 12.0–18.0 dB 범위와 cosine envelope은 본 프로젝트의 pilot 생성 및 QC를
-  기반으로 정한 잠정 합성 파라미터입니다.
-==============================================================================
+"""합성 v1 · 에너지 — 정상 원본 426개마다 점점 커지는 판과 작아지는 판을 만든다(852개).
+크기 변화는 12~18 dB이고 같은 원본의 두 판은 같은 값을 쓴다. 원본은 고치지 않는다.
+실행: python src/v1/energy/generate_fade_variants.py [--smoke-test]
 """
 
 from __future__ import annotations
@@ -60,9 +14,7 @@ from pathlib import Path
 import numpy as np
 
 
-# ---------------------------------------------------------------------------
 # 1. 경로와 데이터셋 기본 설정
-# ---------------------------------------------------------------------------
 
 DATASET_ROOT = Path(r"G:\내 드라이브\tts_dataset\synthetic_v1")
 
@@ -77,13 +29,11 @@ EXPECTED_NORMAL_COUNT = 426
 EXPECTED_SAMPLE_RATE = 44_100
 EXPECTED_CHANNELS = 1
 
-# 파형 peak가 이 값을 넘으면 안전 정규화를 적용합니다.
+# 파형 peak가 이 값을 넘으면 안전 정규화를 적용한다.
 SAFE_PEAK = 0.98
 
 
-# ---------------------------------------------------------------------------
 # 2. 에너지 변조 강도 설계: 6개 층 × 각 71개 = 총 426개
-# ---------------------------------------------------------------------------
 
 RANDOM_SEED = 20260925
 
@@ -100,12 +50,10 @@ STRENGTH_STRATA = (
 SAMPLES_PER_STRATUM = 71
 
 
-# ---------------------------------------------------------------------------
 # 3. WAV 입출력 함수
-# ---------------------------------------------------------------------------
 
 def read_wav_mono(path: Path) -> tuple[int, int, np.ndarray]:
-    """PCM WAV를 읽어 sample rate, 원본 channel 수, float mono 신호를 반환합니다."""
+    """PCM WAV를 읽어 sample rate, 원본 channel 수, float mono 신호를 반환한다."""
     with wave.open(str(path), "rb") as wf:
         channels = wf.getnchannels()
         sample_rate = wf.getframerate()
@@ -130,7 +78,7 @@ def read_wav_mono(path: Path) -> tuple[int, int, np.ndarray]:
 
 
 def write_wav_int16(path: Path, sample_rate: int, audio: np.ndarray) -> None:
-    """-1~1 float mono 신호를 16-bit PCM mono WAV로 저장합니다."""
+    """-1~1 float mono 신호를 16-bit PCM mono WAV로 저장한다."""
     clipped = np.clip(audio, -1.0, 1.0)
     pcm = (clipped * 32767.0).astype("<i2")
 
@@ -142,7 +90,7 @@ def write_wav_int16(path: Path, sample_rate: int, audio: np.ndarray) -> None:
 
 
 def is_readable_wav(path: Path) -> bool:
-    """파일이 존재하고 실제 WAV로 읽을 수 있는지 확인합니다."""
+    """파일이 존재하고 실제 WAV로 읽을 수 있는지 확인한다."""
     if not path.exists() or path.stat().st_size == 0:
         return False
 
@@ -153,12 +101,10 @@ def is_readable_wav(path: Path) -> bool:
         return False
 
 
-# ---------------------------------------------------------------------------
 # 4. 층화 랜덤 strength 배정 함수
-# ---------------------------------------------------------------------------
 
 def parse_ids(filename: str) -> tuple[str, str]:
-    """파일명에서 speaker_id와 sentence_id를 읽습니다."""
+    """파일명에서 speaker_id와 sentence_id를 읽는다."""
     parts = Path(filename).stem.split("__")
     speaker_id = parts[0] if len(parts) >= 1 else ""
     sentence_id = parts[1] if len(parts) >= 2 else ""
@@ -168,10 +114,7 @@ def parse_ids(filename: str) -> tuple[str, str]:
 def assign_stratified_strengths(
     paths: list[Path],
 ) -> dict[str, dict[str, object]]:
-    """
-    6개 1 dB 층마다 71개 uniform random strength를 생성합니다.
-    전체 strength 목록을 고정 seed로 섞은 뒤, 이름순 원본 파일에 배정합니다.
-    """
+    """1 dB 층 6개에서 71개씩 세기를 뽑아 섞은 뒤 원본 파일에 배정한다."""
     if len(paths) != EXPECTED_NORMAL_COUNT:
         raise ValueError(
             f"원본 수가 기대값과 다릅니다: {len(paths)} / {EXPECTED_NORMAL_COUNT}"
@@ -212,7 +155,7 @@ def write_strength_manifest(
     normal_paths: list[Path],
     assignments: dict[str, dict[str, object]],
 ) -> None:
-    """파일별 층과 strength를 재현 가능한 CSV로 저장합니다."""
+    """파일별 층과 strength를 재현 가능한 CSV로 저장한다."""
     fields = [
         "source_filename",
         "speaker_id",
@@ -251,24 +194,14 @@ def write_strength_manifest(
         writer.writerows(rows)
 
 
-# ---------------------------------------------------------------------------
 # 5. cosine-shaped dB envelope 생성과 fade 적용
-# ---------------------------------------------------------------------------
 
 def build_cosine_db_envelope(
     num_samples: int,
     strength_db: float,
     direction: str,
 ) -> np.ndarray:
-    """
-    cosine-shaped dB envelope을 만듭니다.
-
-    fade-in:
-    -strength_db dB에서 시작해 0 dB까지 점진적으로 증가합니다.
-
-    fade-out:
-    0 dB에서 시작해 -strength_db dB까지 점진적으로 감소합니다.
-    """
+    """점점 커지거나 작아지는 코사인 모양의 dB 곡선을 만든다."""
     if num_samples <= 0:
         raise ValueError("오디오 샘플 수가 0입니다.")
 
@@ -293,7 +226,7 @@ def apply_fade(
     strength_db: float,
     direction: str,
 ) -> tuple[np.ndarray, float]:
-    """원본에 cosine dB envelope을 적용하고 필요 시 안전 정규화를 적용합니다."""
+    """원본에 cosine dB envelope을 적용하고 필요 시 안전 정규화를 적용한다."""
     envelope = build_cosine_db_envelope(
         num_samples=len(audio),
         strength_db=strength_db,
@@ -311,9 +244,7 @@ def apply_fade(
     return derived.astype(np.float32), normalization_scale
 
 
-# ---------------------------------------------------------------------------
 # 6. 파일명과 로그 처리 함수
-# ---------------------------------------------------------------------------
 
 def make_output_name(source_filename: str, label: str) -> str:
     """normal 파일명을 energy_fade_in/out 파일명으로 바꿉니다."""
@@ -326,7 +257,7 @@ def make_output_name(source_filename: str, label: str) -> str:
 
 
 def append_log_rows(rows: list[dict[str, object]]) -> None:
-    """이번 실행 결과를 fade_generation_log.csv에 추가 기록합니다."""
+    """이번 실행 결과를 fade_generation_log.csv에 추가 기록한다."""
     fields = [
         "timestamp",
         "source_filename",
@@ -357,9 +288,7 @@ def append_log_rows(rows: list[dict[str, object]]) -> None:
         writer.writerows(rows)
 
 
-# ---------------------------------------------------------------------------
 # 7. 전체 생성 실행
-# ---------------------------------------------------------------------------
 
 def main(smoke_test: bool = False) -> None:
     """normal 원본별 fade-in/out 파생 WAV를 생성하고 로그·manifest를 남깁니다."""

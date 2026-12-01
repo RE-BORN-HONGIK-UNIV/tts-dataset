@@ -1,11 +1,5 @@
-r"""
-청취 통과한 S028/sent_01 재생성 파생본 4개를 최종 경로에 적용한다.
-
-- 지정한 실행 폴더의 rebuild_manifest.csv만 사용한다.
-- 새 파일, 기존 파일, 백업 파일의 해시를 교체 전에 확인한다.
-- qc_review 검토본과 source_backups 백업은 보존한다.
-- 원본, prolongation, 다른 화자의 파일은 수정하지 않는다.
-- 기존 생성/QC/manual review CSV는 수정하지 않는다.
+"""합성 v1 · 교정 — 청취를 통과한 S028/sent_01 파생본 4개를 최종 경로에 적용한다(실행이 끝난 1회성 작업).
+교체 전에 새 파일·기존 파일·백업의 해시를 확인한다.
 """
 
 from pathlib import Path
@@ -44,6 +38,7 @@ EXPECTED_NAMES = {
 
 
 def sha256(path):
+    """파일 내용이 같은지 비교할 해시를 구한다."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
@@ -52,6 +47,7 @@ def sha256(path):
 
 
 def main():
+    """명령줄에서 실행하는 전체 과정."""
     if APPLY_RECORD.exists():
         raise FileExistsError(
             f"適用記録が既にあります。再実行しません: {APPLY_RECORD}"

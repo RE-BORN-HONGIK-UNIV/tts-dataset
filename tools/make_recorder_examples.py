@@ -1,7 +1,5 @@
-"""
-지인 녹음 웹(reborn-voice-collect)의 "예시 듣기" 음성 4개를 Typecast Siyeon 목소리로 만든다.
-연장은 늘여 쓴 글자("저어어엉말")를 TTS가 그대로 읽게 한다(WORLD 가공은 끊김·잡음이 나서 쓰지 않음).
-작아짐은 슬픔 감정(0.8)으로 합성한 뒤 기존 fade_out(cosine dB 감쇠)을 적용한다.
+"""도구 — 지인 녹음 웹의 "예시 듣기" 음성 4개를 Typecast 목소리로 만든다.
+연장은 늘여 쓴 글자로, 작아짐은 슬픔 감정 합성에 음량 감쇠를 더해 만든다.
 실행: .venv\\Scripts\\python tools\\make_recorder_examples.py [이름...]
 """
 import io
@@ -58,6 +56,7 @@ def save(name, audio, sr):
 
 
 def main():
+    """명령줄에서 실행하는 전체 과정."""
     load_dotenv(REPO / ".env")
     from typecast import Typecast
     client = Typecast()  # .env의 TYPECAST_API_KEY를 읽는다

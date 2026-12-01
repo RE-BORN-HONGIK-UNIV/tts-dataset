@@ -1,68 +1,4 @@
-r"""
-==============================================================================
-qc_slow_normal_v1.py — synthetic_v1 slow-normal 기술 QC
-==============================================================================
-
-[역할]
-- slow_normal 폴더의 slow-normal WAV 426개가 정상적으로 생성되었는지
-  자동 검사한다.
-- normal_energy 원본 WAV와 slow-normal WAV를 1:1로 매핑해,
-  파일 존재·읽기 가능 여부·포맷·길이 비율·무음 여부를 확인한다.
-- 원본 normal_energy WAV와 slow_normal WAV는 수정·삭제·덮어쓰기하지 않는다.
-- 검사 결과만 metadata 폴더의 CSV 및 TXT 파일로 저장한다.
-
-[입력]
-- 원본 normal_energy WAV:
-  G:\내 드라이브\tts_dataset\synthetic_v1\audio\normal_energy\
-  예: spkS001__sent_01__normal_energy.wav
-
-- slow-normal WAV:
-  G:\내 드라이브\tts_dataset\synthetic_v1\audio\slow_normal\
-  예: spkS001__sent_01__slow_normal_r085.wav
-
-- slow-normal 생성 manifest:
-  G:\내 드라이브\tts_dataset\synthetic_v1\metadata\
-  slow_normal_v1_manifest.csv
-
-[파일명 매핑]
-- slow-normal 출력 파일명:
-  spkS001__sent_01__slow_normal_r085.wav
-
-- 대응 normal_energy 원본 파일명:
-  spkS001__sent_01__normal_energy.wav
-
-- 매핑 규칙:
-  "__slow_normal_r085.wav" → "__normal_energy.wav"
-
-[검사 항목]
-1. manifest 426행 기준 normal_energy 원본 WAV 존재 여부
-2. manifest 426행 기준 slow-normal WAV 존재 여부
-3. soundfile 및 wave로 WAV 읽기 가능 여부
-4. 빈 오디오·NaN·Inf 여부
-5. 원본과 slow-normal의 sample rate 및 채널 수 일치 여부
-6. slow-normal / normal_energy 길이 비율
-7. slow-normal RMS가 0보다 큰지 여부
-8. slow-normal 무음 비율이 98% 미만인지 여부
-9. peak·full-scale 근처 샘플 수는 CSV에 기록만 하며 단독 FAIL 기준으로 쓰지 않는다.
-
-[길이 비율 기준]
-- 적용한 time-stretch rate: 0.85
-- 이론상 길이 비율: 1 / 0.85 = 1.17647
-- 허용 길이 비율: 1.10 ~ 1.30
-- 이론값 근접 허용 오차: ±0.03
-- 위 수치는 음성학적·임상적 느린 발화 임계값이 아니라,
-  time-stretch가 의도대로 적용됐는지 확인하기 위한 프로젝트 내부
-  잠정 기술 QC 기준이다.
-
-[출력]
-- QC 상세 CSV:
-  G:\내 드라이브\tts_dataset\synthetic_v1\metadata\
-  slow_normal_v1_qc_report.csv
-
-- QC 요약 TXT:
-  G:\내 드라이브\tts_dataset\synthetic_v1\metadata\
-  slow_normal_v1_qc_summary.txt
-==============================================================================
+"""합성 v1 · 천천히 — 426개를 정상 원본과 짝지어 개수, 형식, 길이 비율을 자동으로 점검한다.
 """
 
 from __future__ import annotations
@@ -75,9 +11,7 @@ import numpy as np
 import soundfile as sf
 
 
-# =============================================================================
 # 경로 및 기술 QC 기준
-# =============================================================================
 
 PROJECT_ROOT = Path(r"G:\내 드라이브\tts_dataset")
 
@@ -101,11 +35,10 @@ SILENCE_THRESHOLD = 1e-4
 NEAR_SILENCE_RATIO_THRESHOLD = 0.98
 
 
-# =============================================================================
 # 파일명 매핑
-# =============================================================================
 
 def output_to_normal_energy_filename(output_filename: str) -> str:
+    """천천히 판의 파일 이름을 정상 원본의 이름으로 바꾼다."""
     slow_suffix = "__slow_normal_r085.wav"
     normal_suffix = "__normal_energy.wav"
 
@@ -115,11 +48,10 @@ def output_to_normal_energy_filename(output_filename: str) -> str:
     return output_filename.removesuffix(slow_suffix) + normal_suffix
 
 
-# =============================================================================
 # WAV 정보 읽기
-# =============================================================================
 
 def wav_info(path: Path) -> dict:
+    """음성을 읽어 길이·최대 진폭·RMS를 구한다."""
     data, sample_rate = sf.read(path, always_2d=False)
 
     if data.ndim == 2:
@@ -163,15 +95,14 @@ def wav_info(path: Path) -> dict:
     }
 
 
-# =============================================================================
 # CSV 행 구성
-# =============================================================================
 
 def add_audio_info(
     result: dict,
     prefix: str,
     info: dict,
 ) -> None:
+    """음성 정보를 머리말을 붙여 결과 행에 더한다."""
     result.update(
         {
             f"{prefix}_sample_rate": info["sample_rate"],
@@ -188,11 +119,10 @@ def add_audio_info(
     )
 
 
-# =============================================================================
 # 기술 QC 실행
-# =============================================================================
 
 def main() -> None:
+    """명령줄에서 실행하는 전체 과정."""
     if not MANIFEST_PATH.exists():
         raise FileNotFoundError(f"manifest 없음: {MANIFEST_PATH}")
 

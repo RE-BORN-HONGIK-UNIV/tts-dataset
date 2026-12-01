@@ -1,282 +1,29 @@
-# Interview Speech Disfluency Detection
+# Re-born · tts-dataset
 
-> 고립청년 대상 대면 면접훈련 서비스의 음성 분석 연구 모듈
+Re-born 음성 CNN을 학습할 **합성 음성을 만들고 점검하는** 코드입니다.
 
-면접 연습 중 나타나는 음성 비유창성과 발화 특성을 분석하여, 사용자가 자신의 말하기 패턴을 돌아보고 훈련할 수 있도록 돕는 연구 프로젝트입니다.
+Re-born은 고립·은둔 청년을 위한 단계별 면접 말하기 연습 서비스입니다. 소리 늘이기(연장)·떨림·말끝 작아짐(에너지)이 담긴 실제 음성이 적어서, 합성 음성으로 "있음"과 "아님" 예시를 만들어 보완합니다. 학습과 시험 코드는 voice-cnn 저장소에 있습니다.
 
-이 저장소는 실제 일반인 음성과 합성 TTS 음성을 결합하여, 면접 발화에서 나타나는 음향적 특성을 탐지하는 연구 흐름을 관리합니다.
+> 합성 라벨은 소리의 모양을 가르치기 위한 것이며, 실제 사람의 불안이나 질병을 뜻하지 않습니다. 시험지는 실제 음성으로만 만듭니다.
 
-```text
-실제 일반인 음성 라벨
-+ 합성 TTS normal 원본 생성
-→ normal 원본에서 fade-in / fade-out 파생 음성 생성
-→ 실제 energy_variation의 반자동 세분화 및 청취 검증
-→ 실제·합성 음성 공동학습
-→ 화자 독립 실제 음성 평가
-```
+## 만든 데이터
 
----
-
-## 1. 프로젝트 목표
-
-본 프로젝트는 고립청년의 대면 면접 준비를 지원하는 훈련 서비스의 1단계 음성 분석 모듈을 개발합니다.
-
-분석 대상은 다음과 같습니다.
-
-- 채움말(filler)
-- 멈춤(pause)
-- 연장(prolongation)
-- 떨림(tremor)
-- 에너지변동(energy variation)
-
-채움말과 멈춤은 규칙 기반 분석을 우선 적용합니다. 연장, 떨림, 에너지변동은 음향 특징 기반 CNN 분류 모델로 탐지합니다.
-
-> 이 모델은 의학적·임상적 진단을 수행하지 않습니다. 면접 훈련 상황에서 관찰되는 말하기 특성을 사용자에게 전달하는 보조 피드백 도구입니다.
-
----
-
-## 2. 연구 질문
-
-본 프로젝트는 다음 질문에 답하는 것을 목표로 합니다.
-
-1. 실제 음성 데이터가 적은 환경에서 합성 음성이 음성 비유창성 탐지에 도움이 되는가?
-2. 실제 `energy_variation` 구간을 `energy_fade_in`과 `energy_fade_out`으로 반자동 세분화할 수 있는가?
-3. 합성·실제 데이터를 함께 학습할 때, 화자 독립 실제 음성 평가에서 일반화 성능이 개선되는가?
-4. 실제 음성과 합성 음성의 비율 및 sampling 방식이 모델 성능에 어떤 영향을 주는가?
-
----
-
-## 3. 데이터와 라벨
-
-### 3.1 실제 일반인 음성
-
-실제 일반인 음성은 모델이 최종적으로 일반화해야 하는 목표 도메인입니다. 현재 데이터는 화자 ID(`speaker_id`)와 다음 상위 라벨을 포함합니다.
-
-```text
-normal
-prolongation
-tremor
-energy_variation
-```
-
-`energy_variation`은 후속 반자동 라벨링과 사람 청취 검증을 통해 아래 방향 라벨로 확장합니다.
-
-```text
-normal_energy
-energy_fade_in
-energy_fade_out
-energy_ambiguous
-recording_issue
-```
-
-| 라벨 | 설명 | 초기 3클래스 에너지 모델 사용 여부 |
+| 구분 | 목소리 | 만드는 방법 |
 |---|---|---|
-| `normal_energy` | 뚜렷한 단조 에너지 상승·하강이 없는 발화 | 사용 |
-| `energy_fade_in` | 발화 전반부보다 후반부 에너지가 전반적으로 증가 | 사용 |
-| `energy_fade_out` | 발화 전반부보다 후반부 에너지가 전반적으로 감소 | 사용 |
-| `energy_ambiguous` | 변화는 있으나 방향을 신뢰성 있게 판단하기 어려움 | 제외·보류 |
-| `recording_issue` | 잡음, clipping, 마이크 변화 등으로 판단이 어려움 | 제외 |
+| synthetic_v1 | 71명 | 정상 원본에 음량 변화·떨림·속도 변화를 주고, 연장은 늘인 글자를 TTS가 읽게 함 |
+| synthetic_v2 | v1에 없던 104명 | 연장·보통·천천히를 한 세트로 합성하고, 떨림과 작아짐은 정도와 위치를 다양하게 바꿈 |
 
-### 3.2 합성 TTS 음성
+두 버전을 합치면 목소리 175명, 약 5,700개입니다.
 
-합성 데이터는 부족한 실제 데이터를 보완하고, 명확한 에너지 변화 방향을 가진 사례를 공급하기 위해 생성합니다.
+## 만드는 순서
 
 ```text
-normal_energy
-energy_fade_in
-energy_fade_out
+목소리 선별 → 정상 원본 합성 → 습관별 변형 → 자동 점검 → 귀로 확인 → 어색한 음성 제외
 ```
 
-합성 `energy_fade_in`과 `energy_fade_out`은 normal 원본의 진폭 포락선을 점진적으로 조절해 만드는 신호 처리 기반 파생 라벨입니다. 따라서 이 라벨은 실제 화자의 정서, 불안도 또는 자연발화의 비유창성을 뜻하지 않습니다.
+v1의 자세한 단계는 아래 "v1 실행 순서"에, v2의 실행 방법은 `src/v2/` 각 파일의 맨 위에 있습니다. 초기의 라벨 설계와 학습 계획은 [설계서](docs/data_and_training_design.md)와 [초기 설계 기록](docs/초기_설계.md)에 남겨 두었습니다.
 
-합성 데이터는 방향성 있는 음향 패턴을 학습시키기 위한 보조 자료로만 사용하며, 실제 데이터에 대한 성능 평가는 별도로 수행합니다.
-
-### 3.3 synthetic_v1 상태
-
-`synthetic_v1`은 71개 합성 화자와 6개 공통 면접 문장을 조합하여 구성했습니다.
-
-```text
-71 speakers × 6 sentences = 426 normal WAV files
-```
-
-| 클래스 | 파일 수 | 역할 |
-|---|---:|---|
-| `normal_energy` | 426 | 에너지 변조가 없는 기준 원본 |
-| `energy_fade_in` | 426 | 후반부 에너지가 상대적으로 증가하는 합성 파생본 |
-| `energy_fade_out` | 426 | 후반부 에너지가 상대적으로 감소하는 합성 파생본 |
-| 합계 | 1,278 | synthetic_v1 전체 WAV |
-
-`synthetic_v1`의 normal 원본과 fade 파생본은 파일 수, 원본-파생본 대응, 오디오 형식, 길이 일치, 강도 분포 및 원본 대비 에너지 방향성 QC를 완료했습니다. 최종 재생성 대상은 없습니다.
-
-생성 조건, QC 방법, 상세 결과, 예외 검토와 최종 판정은 [`docs/experiment_log.md`](docs/experiment_log.md)에 기록합니다.
-
----
-
-## 4. 에너지변동 세분화
-
-이 절에서 `fade_in`, `fade_out`, `ambiguous`는 에너지 변화의 방향 개념을 뜻합니다. 데이터셋의 최종 라벨명은 각각 `energy_fade_in`, `energy_fade_out`, `energy_ambiguous`를 사용합니다.
-
-실제 데이터의 `energy_variation`은 방향 라벨이 없으므로, 다음 반자동 절차를 거쳐 `energy_fade_in`, `energy_fade_out`, `energy_ambiguous`로 세분화합니다.
-
-```text
-기존 energy_variation 구간
-→ VAD 기반 유성 구간 확인
-→ RMS/log-energy 궤적 추출 및 평활화
-→ 전반부·후반부 에너지 차이 및 회귀 기울기 계산
-→ fade_in / fade_out / ambiguous 후보 생성
-→ 복수 청취자의 블라인드 검증
-→ 고신뢰 최종 라벨 확정
-```
-
-자동 분석은 최종 정답을 생성하는 도구가 아니라, 사람이 검토할 후보를 효율적으로 찾는 도구입니다.
-
-- 최소 2명, 가능하면 3명의 청취자가 독립적으로 판단합니다.
-- 자동 후보 라벨은 청취자에게 사전에 제공하지 않습니다.
-- 의견이 일치하지 않거나 비단조적인 변화는 `energy_ambiguous`로 보류할 수 있습니다.
-- `recording_issue`는 별도 관리하고 학습·평가에서 제외합니다.
-
-### 잠정 판정 정의
-
-에너지 추세는 아래 값으로 계산합니다.
-
-\[
-\Delta E_{dB} = \overline{E}_{\text{후반부}} - \overline{E}_{\text{전반부}}
-\]
-
-\[
-E(t) = \beta_0 + \beta_1 t + \epsilon
-\]
-
-- \(\Delta E_{dB} > 0\), \(\beta_1 > 0\): `energy_fade_in` 후보
-- \(\Delta E_{dB} < 0\), \(\beta_1 < 0\): `energy_fade_out` 후보
-- 방향이 약하거나 지표 간 방향이 불일치: `energy_ambiguous` 후보
-
-> 특정 dB 차이 또는 기울기 값은 아직 보편적·학술적으로 확정된 실제 발화 판정 임계값이 아닙니다. 실제 음성 라벨링 파일럿에서 사람 청취 결과와 음향 특징을 비교하여 프로젝트 내부의 잠정 기준을 설정합니다.
-
----
-
-## 5. 학습과 평가 원칙
-
-### 5.1 실제·합성 공동학습
-
-데이터가 부족하므로 실제와 합성 데이터를 모두 학습에 사용합니다.
-
-```text
-Training data
-= 고신뢰 실제 train 데이터
-+ 합성 normal_energy / energy_fade_in / energy_fade_out 데이터
-```
-
-권장 학습 흐름은 다음과 같습니다.
-
-```text
-1. 합성 데이터 사전학습
-2. 합성 + 실제 train 데이터 공동학습
-3. 필요 시 실제 train 데이터만으로 저학습률 fine-tuning
-4. 실제 validation 성능으로 모델·threshold 선택
-5. 실제 test에서 최종 성능 평가
-```
-
-### 5.2 화자 독립 데이터 분할
-
-실제 데이터는 파일 단위가 아니라 **화자 단위**로 분할합니다.
-
-```text
-Real train       : 학습용 실제 화자
-Real validation  : 모델 선택용 실제 화자
-Real test        : 최종 평가용 실제 화자
-Synthetic train  : 합성 데이터
-```
-
-같은 화자의 발화가 train과 validation/test에 겹치지 않도록 합니다. 이는 모델이 특정 화자의 음색, 발화 습관 또는 마이크 조건을 외워 성능이 과대평가되는 data leakage를 막기 위함입니다.
-
-### 5.3 평가 데이터 원칙
-
-```text
-합성 데이터: train에만 사용
-실제 validation: 모델 선택과 threshold 결정에 사용
-실제 test: 최종 성능 보고에만 사용
-```
-
-최종 성능은 실제 test 화자 데이터에서 측정합니다.
-
-### 5.4 초기 에너지 모델
-
-초기 에너지 방향 분류 모델은 다음 3개 클래스를 출력합니다.
-
-```text
-normal_energy
-energy_fade_in
-energy_fade_out
-```
-
-실제 데이터에 방향 라벨이 아직 충분하지 않을 때는 아래와 같이 이진 성능도 평가합니다.
-
-\[
-P(\text{energy_variation})
-=
-P(\text{energy_fade_in})
-+
-P(\text{energy_fade_out})
-\]
-
-```text
-normal_energy vs energy_variation
-```
-
-`energy_fade_in`과 `energy_fade_out`의 방향별 정확도는 실제 방향 라벨이 사람 검증을 통해 확보된 후에만 보고합니다.
-
----
-
-## 6. 최소 실험 설계
-
-| ID | 학습 데이터 | 목적 |
-|---|---|---|
-| E1 | 합성 데이터만 | 합성 학습 패턴의 실제 음성 전이 성능 확인 |
-| E2 | 실제 데이터만 | 소량 실제 데이터 기준선 확인 |
-| E3 | 실제 + 합성 전량 혼합 | 기본 모델 및 전량 활용 전략 확인 |
-| E4 | 실제 + 합성 + source-balanced batch | 합성 과대표집 영향 확인 |
-
-모든 실험은 동일한 실제 validation/test 화자 분할에서 비교합니다.
-
-- 실험 설정 선택은 실제 validation 성능을 기준으로 합니다.
-- 최종안이 결정된 뒤 실제 test를 사용합니다.
-- test 결과를 보고 모델 구조나 threshold를 반복적으로 변경하지 않습니다.
-- 실제·합성 비율은 validation 성능을 바탕으로 조정합니다.
-
-### 초기 source balance
-
-합성 데이터가 실제 데이터보다 많은 경우, 실제 데이터가 업데이트 과정에서 묻히지 않도록 source-balanced mini-batch를 비교합니다.
-
-```text
-잠정 운영값: 실제 50% + 합성 50% per mini-batch
-```
-
-이 1:1 비율은 학술적 최적값이 아니라 합성 데이터 과대표집을 막기 위한 잠정 운영값입니다.
-
-```text
-source balance: 실제 / 합성 비율
-class balance: normal_energy / energy_fade_in / energy_fade_out 비율
-```
-
----
-
-## 7. 평가 지표
-
-에너지변동 탐지 및 방향 분류에서 다음 지표를 사용합니다.
-
-- Precision
-- Recall
-- F1-score
-- PR-AUC
-- ROC-AUC
-- Confusion matrix
-
-방향 라벨이 없는 실제 데이터에서는 `normal_energy` 대 `energy_variation` 이진 성능을 우선 보고합니다.
-
----
-
-## 8. 저장소 구조
+## 저장소 구조
 
 ```text
 .
@@ -288,6 +35,8 @@ class balance: normal_energy / energy_fade_in / energy_fade_out 비율
 │   ├── data_generation.md
 │   ├── parameter_rationale.md
 │   ├── qc_protocol.md
+│   ├── 초기_설계.md
+│   ├── 스크립트_설계노트.md
 │   └── experiment_log.md
 ├── metadata/                      # Git에 남기는 작은 기록 파일
 │   └── prolong_multispeaker_pilot_qc.csv
@@ -308,6 +57,7 @@ class balance: normal_energy / energy_fade_in / energy_fade_out 비율
 │   │   └── make_slow_normal_listening_qc_review_log.py
 │   ├── tremor/                    # tremor 파생 (WORLD 기반 F0·진폭 변조)
 │   │   ├── generate_tremor_v1.py
+│   │   ├── generate_world_resynth_v1.py
 │   │   └── qc_tremor_v1_v2.py
 │   ├── prolongation/              # prolongation TTS 생성 (텍스트 기반, 독립 생성)
 │   │   ├── generate_prolongation_v1.py
@@ -320,7 +70,15 @@ class balance: normal_energy / energy_fade_in / energy_fade_out 비율
 │       ├── make_s028_sent01_trim_corrected.py
 │       ├── regenerate_s028_sent01_derivatives.py
 │       └── apply_s028_sent01_rebuild.py
+├── src/v2/                        # synthetic_v2 생성·점검 (새 목소리)
+│   ├── synth_v2.py                # 연장·보통·천천히 세트
+│   ├── tremor_v2.py               # 떨림·떨림 없는 재합성 짝
+│   ├── fade_v2.py                 # 말끝 작아짐
+│   ├── long_fade_v2.py            # 긴 답변 작아짐
+│   ├── qc_v2.py · review_v2.py    # 자동 점검, 귀 확인 페이지
+│   └── sentences_v2.csv           # 합성할 문장 목록
 ├── tools/
+│   ├── make_recorder_examples.py  # 녹음 웹의 예시 음성
 │   └── measure_energy_envelope.py # WAV 에너지 포락선 측정 도구 (생성 없음)
 ├── archive/                       # 파일럿·탐색 스크립트 보관 (실행용 아님, archive/README.md 참고)
 │   ├── pilots_pre_v1/
@@ -361,11 +119,11 @@ synthetic_v1/
 
 ---
 
-## 9. 실행 순서
+## v1 실행 순서
 
 모든 명령은 저장소 루트에서 실행합니다.
 
-### 9.0 사전 준비
+### 사전 준비
 
 ```bash
 pip install -r requirements.txt
@@ -375,7 +133,7 @@ pip install -r requirements.txt
 - `data/_speaker_screening/approved_speakers_v1.csv` (승인 화자 71명)가 있어야 합니다.
   이 파일은 `archive/pilots_pre_v1/`의 화자 스크리닝 단계에서 만들어졌습니다.
 
-### 9.1 전체 흐름
+### 전체 흐름
 
 ```text
 [normal]       generate_normal_v1 ─▶ qc_normal_wav ─▶ summarize_normal_qc / check_clipping_candidates
@@ -392,7 +150,7 @@ pip install -r requirements.txt
 
 energy·slow_normal·tremor는 `audio/normal_energy/`를 입력으로 쓰므로 normal 단계가 먼저 끝나야 합니다.
 
-### 9.2 단계별 명령
+### 단계별 명령
 
 | 순서 | 명령 | 입력 → 출력 (`synthetic_v1/` 기준) |
 |---|---|---|
@@ -417,7 +175,7 @@ energy·slow_normal·tremor는 `audio/normal_energy/`를 입력으로 쓰므로 
 
 ---
 
-## 10. 데이터 보안
+## 데이터 보안
 
 실제 원본 음성은 GitHub에 업로드하지 않습니다. 실제 음성에는 화자 식별 가능성이 있을 수 있으므로 동의 범위, 접근 권한 및 보관 정책을 별도로 관리해야 합니다.
 
@@ -436,7 +194,7 @@ GitHub에는 다음만 포함합니다.
 
 ---
 
-## 11. 문서
+## 문서
 
 | 문서 | 역할 |
 |---|---|
@@ -445,26 +203,9 @@ GitHub에는 다음만 포함합니다.
 | [파라미터 근거](docs/parameter_rationale.md) | 생성 파라미터 선택 근거 |
 | [QC 프로토콜](docs/qc_protocol.md) | 기술 QC와 청취 QC 절차 |
 | [실험 로그](docs/experiment_log.md) | 생성, QC, 실행 결과, 예외 검토 및 변경 이력 |
-| 라벨링 가이드라인 (작성 예정) | 실제 음성 청취 검증과 라벨 부여 절차 |
 | 데이터셋 스키마 (작성 예정) | 파일명, metadata 컬럼, 라벨 및 데이터 구조 정의 |
 
----
-
-## 12. 발표용 핵심 메시지
-
-```text
-실제 음성 데이터는 적고 세부 방향 라벨이 제한적입니다.
-
-따라서,
-1. 실제 energy_variation을 자동 음향 분석과 사람 청취 검증으로 세분화하고,
-2. 합성 음성으로 방향이 명확한 사례를 보완하며,
-3. 실제·합성 데이터를 함께 학습하고,
-4. 화자 독립 실제 음성 평가로 서비스 적용 가능성을 검증합니다.
-```
-
----
-
-## 13. 참고 문헌
+## 참고 문헌
 
 ### 자동 운율 라벨링과 수동 검증
 
@@ -487,8 +228,6 @@ GitHub에는 다음만 포함합니다.
 
 - Rossenbach, T., et al. (2023). *On the Relevance of Phoneme Duration Variability of Synthesized Speech for ASR*. ASRU 2023.  
   [PDF](https://www-i6.informatik.rwth-aachen.de/publications/download/1249/Rossenbach-ASRU-2023.pdf)
-
----
 
 ## License
 

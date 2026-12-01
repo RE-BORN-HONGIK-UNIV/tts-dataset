@@ -1,3 +1,6 @@
+"""합성 v1 · 연장 — 청취에서 끊겨 들린 8개를 백업한 뒤 데이터에서 뺀다(실행이 끝난 1회성 작업).
+DRY_RUN이 True면 미리보기만 한다.
+"""
 from pathlib import Path
 from datetime import datetime
 import csv
@@ -34,10 +37,12 @@ CAUSE = "미확정: 화자 특성 또는 합성 오류 가능"
 
 
 def relative_path(path):
+    """데이터 폴더 기준의 상대 경로로 바꾼다."""
     return path.relative_to(ROOT).as_posix()
 
 
 def write_csv(path, rows, fieldnames):
+    """행 목록을 CSV로 저장한다."""
     temp_path = path.with_suffix(path.suffix + ".tmp")
     with temp_path.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -47,6 +52,7 @@ def write_csv(path, rows, fieldnames):
 
 
 def main():
+    """명령줄에서 실행하는 전체 과정."""
     if not AUDIO_DIR.is_dir():
         raise FileNotFoundError(
             f"audio 폴더를 찾을 수 없습니다. ROOT를 확인하세요:\n{AUDIO_DIR}"

@@ -1,43 +1,5 @@
-﻿r"""
-==============================================================================
-generate_tremor_v1.py — synthetic v1 tremor v1 대량 파생본 생성
-==============================================================================
-
-[목적]
-- normal_energy 최종 71명 × 6문장 = 426개 원본에서 tremor v1 파생본을 생성한다.
-- round4 청취 QC에서 국소 artifact가 확인된 S080의 6개 원본은 제외한다.
-- 나머지 70명 × 6문장 = 420개에 T06_strong_5p0 단일 조건을 적용한다.
-
-[입력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\audio\normal_energy\
-- 파일명 형식: spkS001__sent_01__normal_energy.wav
-- 자동 탐색 대상: *__normal_energy.wav
-
-[제외]
-- S080 전체 6개: 원본의 강한 강세 구간과 tremor 변조가 결합할 때
-  청취상 국소 artifact가 관찰되어 tremor 파생 대상에서 제외한다.
-- 원본 normal_energy는 삭제·수정하지 않는다.
-
-[조건]
-- T06_strong_5p0
-- rate_hz=5.0
-- f0_depth_semitones=1.70
-- amplitude_depth=0.22
-- amplitude_phase_rad=0.0
-- rate_jitter_hz=0.12
-- 위 값은 프로젝트 내부 파일럿·QC 기반 합성값이며 임상 기준이 아니다.
-
-[출력]
-- WAV: G:\내 드라이브\tts_dataset\synthetic_v1\audio\tremor_v1\
-- manifest: G:\내 드라이브\tts_dataset\synthetic_v1\metadata\tremor_v1_manifest.csv
-- 제외 목록: G:\내 드라이브\tts_dataset\synthetic_v1\metadata\tremor_v1_excluded_sources.csv
-
-[안전장치]
-- 생성 전 입력 426개, 제외 6개, 생성 대상 420개인지 검증한다.
-- 출력 파일이 이미 존재하면 덮어쓰지 않고 오류로 중단한다.
-- 각 출력 WAV 저장 후 읽기·유한값 여부를 검사한다.
-- 상세 파일럿 결과, 청취 QC 및 결정 근거는 docs/experiment_log.md에 기록한다.
-==============================================================================
+﻿"""합성 v1 · 떨림 — 정상 원본에 5 Hz 흔들림을 넣어 떨림 음성 420개를 만든다(S080의 6개는 제외).
+조건 값은 파일럿과 청취로 정했다. 출력 파일이 이미 있으면 덮어쓰지 않고 멈춘다.
 """
 
 from __future__ import annotations

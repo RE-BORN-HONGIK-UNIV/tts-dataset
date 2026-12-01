@@ -1,51 +1,6 @@
-r"""
-==============================================================================
-generate_slow_normal_v1.py — synthetic_v1 slow-normal v1 대량생성
-==============================================================================
-
-[역할]
-- normal_energy 원본 WAV 426개를 전체 시간축 기준으로 느리게 변환하여
-  slow-normal WAV 426개를 생성한다.
-- slow-normal은 문장 전체가 완만하게 느리지만 특정 모음·음절이
-  국소 연장처럼 두드러지지 않는 정상 반례(hard negative) 후보다.
-- normal_energy 원본 WAV는 수정·삭제·덮어쓰기하지 않는다.
-
-[입력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\audio\normal_energy\
-
-[출력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\audio\slow_normal\
-- G:\내 드라이브\tts_dataset\synthetic_v1\metadata\
-  slow_normal_v1_manifest.csv
-- G:\내 드라이브\tts_dataset\synthetic_v1\metadata\
-  slow_normal_v1_generation_log.csv
-
-[실행]
-- API 호출 없이 입력·경로·426개 생성 계획만 확인:
-    py src\v1\slow_normal\generate_slow_normal_v1.py --dry-run
-- 앞에서 2개만 실제 생성:
-    py src\v1\slow_normal\generate_slow_normal_v1.py --limit 2
-- 전체 426개 생성:
-    py src\v1\slow_normal\generate_slow_normal_v1.py
-- 기존 slow-normal WAV도 강제로 다시 생성:
-    py src\v1\slow_normal\generate_slow_normal_v1.py --overwrite
-
-[파일럿 근거]
-- `rate=0.85`는 normal 원본 3개 파일럿에서 청취상 문장 전체가
-  고르게 느려지고, 특정 모음·음절이 국소 연장처럼 두드러지지 않는
-  것으로 확인된 프로젝트 내부 잠정값이다.
-- `rate=0.90`, `rate=0.95`는 국소 연장은 없었으나 일부 화자에서
-  normal 대비 느린 정도가 약하게 들려 slow-normal v1 대량생성에서는
-  사용하지 않는다.
-- rate=0.85는 실제 느린 발화의 학술적·임상적 임계값이 아니다.
-
-[안전 및 해석 한계]
-- --dry-run은 WAV·CSV 저장을 하지 않는다.
-- 기존 slow-normal WAV는 기본적으로 skip한다.
-- slow-normal은 연장 없음(prolongation_label=0)인 합성 반례 라벨이며,
-  실제 개인의 불안도·정신건강 상태·면접 역량 또는 임상적 유창성
-  특성을 진단하거나 판정하지 않는다.
-==============================================================================
+"""합성 v1 · 천천히 — 정상 원본 426개를 0.85배 속도로 늦춰 연장과 헷갈리기 쉬운 "아님" 예시를 만든다.
+원본은 고치지 않고, 이미 있는 파일은 건너뛴다.
+실행: python src/v1/slow_normal/generate_slow_normal_v1.py [--dry-run | --limit N | --overwrite]
 """
 
 from __future__ import annotations
@@ -116,12 +71,7 @@ def get_paths() -> dict[str, Path]:
 
 
 def parse_source_filename(source_path: Path) -> tuple[str, str]:
-    """
-    normal 원본 파일명에서 speaker_id와 sentence_id를 읽는다.
-
-    예상 형식:
-    spkS001__sent_01__normal_energy.wav
-    """
+    """정상 원본 파일 이름에서 화자 번호와 문장 번호를 읽는다."""
     parts = source_path.stem.split("__")
 
     if len(parts) != 3 or parts[2] != "normal_energy":
@@ -416,6 +366,7 @@ def print_plan_summary(
 
 
 def main() -> None:
+    """명령줄에서 실행하는 전체 과정."""
     args = parse_args()
 
     if args.limit is not None and args.limit <= 0:

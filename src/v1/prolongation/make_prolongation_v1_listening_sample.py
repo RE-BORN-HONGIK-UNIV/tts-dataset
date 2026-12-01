@@ -1,33 +1,4 @@
-r"""
-==============================================================================
-make_prolongation_v1_listening_sample.py — prolongation v1 청취 QC 표본 목록 생성
-==============================================================================
-
-[역할]
-- prolongation v1의 5개 고정 규칙마다 manifest에 실제 존재하는 화자 2명씩,
-  총 10개 청취 표본을 자동으로 고른다.
-- 각 규칙에서 정렬상 첫 번째·마지막 화자를 선택해 화자 범위를 넓힌다.
-- WAV를 수정·복사·삭제하지 않고, 청취 QC 대상 목록 CSV와 안내 TXT만 저장한다.
-- 표본은 대량생성 뒤 위치별 합성 품질을 탐색적으로 확인하기 위한 용도다.
-
-[입력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\metadata\
-  prolongation_v1_manifest.csv
-- G:\내 드라이브\tts_dataset\synthetic_v1\audio\prolongation\
-
-[출력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\qc\
-  prolongation_v1_listening_sample.csv
-- G:\내 드라이브\tts_dataset\synthetic_v1\qc\
-  prolongation_v1_listening_sample_instructions.txt
-
-[청취 판정]
-- pass: 목표 모음이 자연스럽고 연속적으로 길게 들림
-- review: 연속성·연장 강도·자연스러움이 애매해 재청취 필요
-- exclude: 반복·재시작·명확한 분절·발음 붕괴 또는 연장 인지 약화
-- 이 판정은 합성 데이터 품질관리용이며, 실제 개인의 불안도·임상적
-  연장·말더듬을 진단하거나 판정하지 않는다.
-==============================================================================
+"""합성 v1 · 연장 — 규칙마다 목소리 2명씩, 모두 10개의 청취 표본 목록을 만든다.
 """
 
 from __future__ import annotations
@@ -107,10 +78,7 @@ def build_sample_rows(
     manifest_rows: list[dict[str, str]],
     audio_dir: Path,
 ) -> list[dict[str, str]]:
-    """
-    5개 규칙마다 manifest에 실제 존재하는 첫 번째·마지막 화자를 골라
-    총 10개 청취 표본 목록을 만든다.
-    """
+    """규칙 5개마다 처음과 마지막 화자를 골라 청취 표본 10개를 만든다."""
     rows_by_rule: dict[tuple[str, str, str], list[dict[str, str]]] = {}
 
     for row in manifest_rows:
@@ -254,6 +222,7 @@ def write_instructions(instructions_txt: Path) -> None:
 
 
 def main() -> None:
+    """명령줄에서 실행하는 전체 과정."""
     paths = get_paths()
     manifest_rows = read_manifest(paths["manifest_csv"])
 

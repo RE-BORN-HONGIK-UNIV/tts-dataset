@@ -1,7 +1,6 @@
-"""synthetic_v2: v1에 없던 새 목소리로 같은 문장을 연장·보통·천천히 세 가지로 읽혀 짝을 만든다.
-연장은 늘인 글자("주우우우운")를 Typecast가 읽게 하고, 글자별 시간 정보로 연장 구간을 기록한다(손으로 표시하지 않음).
-사용: .venv\\Scripts\\python src\\v2\\synth_v2.py screen            (목소리 선별용 한 문장씩)
-      .venv\\Scripts\\python src\\v2\\synth_v2.py make <태그> <목소리 수> <목소리당 문장 수>
+"""합성 v2 · 연장 — v1에 없던 새 목소리로 같은 문장을 연장·보통·천천히 세 가지로 읽혀 짝을 만든다.
+연장 구간은 Typecast의 글자별 시간 정보로 기록한다.
+사용: .venv\\Scripts\\python src\\v2\\synth_v2.py screen | make <태그> <목소리 수> <목소리당 문장 수>
 """
 import csv
 import io
@@ -106,6 +105,7 @@ def screen(client):
     d.mkdir(parents=True, exist_ok=True)
 
     def one(v):
+        """작업 하나를 합성한다."""
         wav = d / f"{v['voice_name']}.wav"
         if not wav.exists():
             wav.write_bytes(synth(client, SCREEN_TEXT, v["voice_id"], ("normal", 1.0), 1.0)[0])

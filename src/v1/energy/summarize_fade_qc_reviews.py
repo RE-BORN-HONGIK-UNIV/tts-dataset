@@ -1,32 +1,4 @@
-"""
-==============================================================================
-summarize_fade_qc_reviews.py — synthetic v1 fade QC REVIEW 원인 정밀 요약
-==============================================================================
-
-[이 파일의 역할]
-- fade_qc_pairs.csv에서 REVIEW로 표시된 pair를 읽습니다.
-- 파생본 자체의 에너지 방향뿐 아니라, normal 원본 대비 에너지 변화량을 확인합니다.
-- fade-in은 원본보다 더 증가 방향인지, fade-out은 원본보다 더 감소 방향인지 요약합니다.
-- 파일을 수정·삭제·재생성하지 않고, 검토 판단에 필요한 수치만 출력합니다.
-
-[입력]
-- metadata/fade_qc_pairs.csv: fade-in/out 파생 WAV QC 결과
-
-[처리]
-- status가 review인 행만 선택합니다.
-- normal_delta_db와 variant_delta_db를 비교합니다.
-- energy_delta_shift_db의 기대 부호를 검사합니다.
-- 각 REVIEW 파일의 strength, 원본 delta, 파생 delta, shift를 출력합니다.
-
-[출력]
-- 터미널: REVIEW 파일별 원본 대비 방향 변화 요약
-
-[주의]
-- 파생본 자체의 delta 부호가 기대와 다르더라도,
-  원본 대비 shift가 기대 방향이면 변조는 적용된 것입니다.
-- 이 검사는 합성 fade의 기술적 방향성을 확인하기 위한 절차이며,
-  실제 면접 불안도 또는 실제 화자의 에너지변동을 판단하지 않습니다.
-==============================================================================
+"""합성 v1 · 에너지 — 점검에서 REVIEW로 표시된 짝의 원인을 원본 대비 에너지 변화로 요약한다.
 """
 
 from __future__ import annotations
@@ -41,7 +13,7 @@ QC_CSV = Path(
 
 
 def main() -> None:
-    """REVIEW pair의 원본 대비 에너지 변화 방향을 출력합니다."""
+    """REVIEW pair의 원본 대비 에너지 변화 방향을 출력한다."""
     with QC_CSV.open("r", encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
 

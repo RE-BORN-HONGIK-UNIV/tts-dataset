@@ -1,60 +1,5 @@
-"""
-==============================================================================
-qc_fade_variants.py — synthetic v1 fade-in/out 파생 WAV 기술·방향성 QC
-==============================================================================
-
-[이 파일의 역할]
-- synthetic_v1의 normal_energy, energy_fade_in, energy_fade_out WAV를 검사합니다.
-- normal 원본 426개와 각 fade 파생본 426개의 파일 수·포맷·길이·짝 관계를 확인합니다.
-- fade_strength_manifest.csv의 6개 strength 층이 각각 71개인지 확인합니다.
-- 짧은 RMS 에너지 프레임을 사용해 fade-in은 후반부 에너지가 더 높은지,
-  fade-out은 후반부 에너지가 더 낮은지 자동 점검합니다.
-- 결과는 CSV로 저장하며, WAV 파일을 수정·삭제·재생성하지 않습니다.
-
-[입력]
-- audio/normal_energy/: normal 원본 WAV 426개
-- audio/energy_fade_in/: energy_fade_in WAV 426개
-- audio/energy_fade_out/: energy_fade_out WAV 426개
-- metadata/fade_strength_manifest.csv: 파일별 strength 층과 dB 값
-
-[처리]
-- 각 클래스 폴더의 WAV 파일 수를 확인합니다.
-- normal 원본과 파생 WAV의 sample rate, 채널 수, 프레임 수, 길이 일치 여부를 확인합니다.
-- 파일별 RMS 에너지 궤적을 계산합니다.
-- 처음 25%와 마지막 25% 유성 프레임의 평균 RMS를 dB로 비교합니다.
-- fade-in은 후반부 평균 에너지가 더 높아야 하며, fade-out은 더 낮아야 합니다.
-- manifest의 strength_stratum별 파일 수와 실제 strength_db 범위를 확인합니다.
-- high-peak/clipping 후보를 별도 정보성 항목으로 기록합니다.
-
-[출력]
-- metadata/fade_qc_pairs.csv: 원본-파생본 쌍별 기술·방향성 QC 결과
-- metadata/fade_qc_strength_summary.csv: strength 층별 수·범위·평균 요약
-- metadata/fade_qc_summary.txt: 전체 PASS / REVIEW / FAIL 요약
-
-[주의]
-- 이 QC는 합성 파생 WAV의 기술적 무결성과 의도한 에너지 방향을 확인하는 절차입니다.
-- direction_delta_db의 부호는 합성 fade 방향을 확인하기 위한 기술 기준입니다.
-- 이 값은 실제 면접 불안도, 실제 에너지변동, 임상 상태의 판정 임계값이 아닙니다.
-- 실제 음성의 fade 방향 라벨은 자동 분석만으로 확정하지 않고 청취 검증을 병행합니다.
-
-[판정 기준]
-- pair PASS:
-  파일 존재, WAV 읽기 성공, 44.1 kHz mono, 원본과 길이 일치,
-  fade-in delta > 0 dB, fade-out delta < 0 dB
-- pair REVIEW:
-  파일은 읽히지만 energy 방향 부호가 기대와 다르거나 peak가 높은 경우
-- pair FAIL:
-  파일 없음, 읽기 실패, sample rate/channel/길이 불일치
-
-[근거]
-- RMS 기반 short-time energy는 겹치는 단기 프레임에서 발화의 시간적 에너지 변화를
-  표현하는 일반적 방법입니다.
-  Rabiner, L. R. (2012). Digital Speech Processing course lectures.
-  https://web.ece.ucsb.edu/Faculty/Rabiner/ece259/digital%20speech%20processing%20course/lectures_new/Lectures%207-8_winter_2012_6tp.pdf
-- PCM 진폭의 dB 변환은 20 log10(amplitude ratio)을 사용합니다.
-  CMU Music, Loudness Concepts & Panning Laws.
-  https://www.cs.cmu.edu/~music/icm-online/readings/panlaws/
-==============================================================================
+"""합성 v1 · 에너지 — 커지는 판·작아지는 판의 개수, 형식, 원본과의 짝, 에너지 방향을 점검한다.
+결과만 CSV로 저장하고 음성은 고치지 않는다.
 """
 
 from __future__ import annotations
@@ -67,9 +12,7 @@ from pathlib import Path
 import numpy as np
 
 
-# ---------------------------------------------------------------------------
 # 1. 경로와 기대값
-# ---------------------------------------------------------------------------
 
 DATASET_ROOT = Path(r"G:\내 드라이브\tts_dataset\synthetic_v1")
 
@@ -103,16 +46,14 @@ HOP_MS = 20.0
 EDGE_PORTION = 0.25
 EPSILON = 1e-10
 
-# peak는 정보성 REVIEW 후보로만 기록합니다.
+# peak는 정보성 REVIEW 후보로만 기록한다.
 HIGH_PEAK_THRESHOLD = 0.999
 
 
-# ---------------------------------------------------------------------------
 # 2. WAV 읽기와 RMS 에너지 측정
-# ---------------------------------------------------------------------------
 
 def read_wav_mono(path: Path) -> tuple[int, int, int, np.ndarray]:
-    """PCM WAV를 읽어 sample rate, channels, frame count, float mono 신호를 반환합니다."""
+    """PCM WAV를 읽어 sample rate, channels, frame count, float mono 신호를 반환한다."""
     with wave.open(str(path), "rb") as wf:
         channels = wf.getnchannels()
         sample_rate = wf.getframerate()
@@ -141,7 +82,7 @@ def rms_db_trajectory(
     audio: np.ndarray,
     sample_rate: int,
 ) -> np.ndarray:
-    """40 ms frame, 20 ms hop으로 RMS dB 에너지 궤적을 계산합니다."""
+    """40 ms frame, 20 ms hop으로 RMS dB 에너지 궤적을 계산한다."""
     frame_size = max(1, round(sample_rate * FRAME_MS / 1000.0))
     hop_size = max(1, round(sample_rate * HOP_MS / 1000.0))
 
@@ -163,10 +104,7 @@ def edge_energy_delta_db(
     audio: np.ndarray,
     sample_rate: int,
 ) -> tuple[float, float, float, int]:
-    """
-    RMS dB 궤적의 앞 25%와 뒤 25% 평균을 비교합니다.
-    반환: (앞부분 평균 dB, 뒷부분 평균 dB, 후반-전반 delta dB, 프레임 수)
-    """
+    """앞 25%와 뒤 25%의 평균 dB, 그 차이, 프레임 수를 구한다."""
     trajectory = rms_db_trajectory(audio, sample_rate)
     edge_count = max(1, int(np.ceil(len(trajectory) * EDGE_PORTION)))
 
@@ -178,16 +116,14 @@ def edge_energy_delta_db(
 
 
 def file_peak_abs(audio: np.ndarray) -> float:
-    """파일 전체의 절대 peak를 반환합니다."""
+    """파일 전체의 절대 peak를 반환한다."""
     return float(np.max(np.abs(audio))) if len(audio) else 0.0
 
 
-# ---------------------------------------------------------------------------
 # 3. 파일명·manifest 처리
-# ---------------------------------------------------------------------------
 
 def make_variant_name(normal_filename: str, label: str) -> str:
-    """normal 파일명에서 파생 label 파일명을 만듭니다."""
+    """normal 파일명에서 파생 label 파일명을 만든다."""
     suffix = "__normal_energy.wav"
 
     if not normal_filename.endswith(suffix):
@@ -197,7 +133,7 @@ def make_variant_name(normal_filename: str, label: str) -> str:
 
 
 def load_strength_manifest() -> dict[str, dict[str, str]]:
-    """strength manifest를 source_filename 기준 딕셔너리로 읽습니다."""
+    """strength manifest를 source_filename 기준 딕셔너리로 읽는다."""
     with STRENGTH_MANIFEST_CSV.open(
         "r",
         encoding="utf-8-sig",
@@ -216,7 +152,7 @@ def write_csv(
     fieldnames: list[str],
     rows: list[dict[str, object]],
 ) -> None:
-    """UTF-8 BOM CSV를 저장합니다."""
+    """UTF-8 BOM CSV를 저장한다."""
     path.parent.mkdir(parents=True, exist_ok=True)
 
     with path.open("w", newline="", encoding="utf-8-sig") as f:
@@ -225,9 +161,7 @@ def write_csv(
         writer.writerows(rows)
 
 
-# ---------------------------------------------------------------------------
 # 4. 원본-파생본 pair QC
-# ---------------------------------------------------------------------------
 
 def inspect_variant_pair(
     normal_path: Path,
@@ -235,7 +169,7 @@ def inspect_variant_pair(
     label: str,
     manifest_row: dict[str, str] | None,
 ) -> dict[str, object]:
-    """normal 원본 하나와 fade 파생본 하나의 포맷·길이·방향성을 검사합니다."""
+    """normal 원본 하나와 fade 파생본 하나의 포맷·길이·방향성을 검사한다."""
     row: dict[str, object] = {
         "source_filename": normal_path.name,
         "variant_filename": variant_path.name,
@@ -320,7 +254,7 @@ def inspect_variant_pair(
             trajectory_frames=trajectory_frames,
         )
 
-        # 포맷 또는 원본-파생 길이 불일치는 FAIL로 처리합니다.
+        # 포맷 또는 원본-파생 길이 불일치는 FAIL로 처리한다.
         if normal_sr != EXPECTED_SAMPLE_RATE:
             issues.append(f"normal_sample_rate={normal_sr}")
 
@@ -336,14 +270,14 @@ def inspect_variant_pair(
         if normal_frames != variant_frames:
             issues.append("frame_count_mismatch")
 
-        # 방향 부호 불일치는 기술 REVIEW입니다.
+        # 방향 부호 불일치는 기술 REVIEW이다.
         if label == "energy_fade_in" and variant_delta <= 0.0:
             issues.append("fade_in_nonpositive_delta")
 
         if label == "energy_fade_out" and variant_delta >= 0.0:
             issues.append("fade_out_nonnegative_delta")
 
-        # peak 경고는 단독으로 파일 실패를 뜻하지 않습니다.
+        # peak 경고는 단독으로 파일 실패를 뜻하지 않는다.
         if variant_peak >= HIGH_PEAK_THRESHOLD:
             issues.append(f"high_peak>={HIGH_PEAK_THRESHOLD}")
 
@@ -372,14 +306,12 @@ def inspect_variant_pair(
     return row
 
 
-# ---------------------------------------------------------------------------
 # 5. strength 분포 QC
-# ---------------------------------------------------------------------------
 
 def summarize_strengths(
     manifest_rows: dict[str, dict[str, str]],
 ) -> list[dict[str, object]]:
-    """6개 strength 층의 개수, 최소·최대·평균을 검사합니다."""
+    """6개 strength 층의 개수, 최소·최대·평균을 검사한다."""
     grouped: dict[str, list[float]] = {
         stratum_name: []
         for stratum_name, _, _ in EXPECTED_STRATA
@@ -430,12 +362,10 @@ def summarize_strengths(
     return summary_rows
 
 
-# ---------------------------------------------------------------------------
 # 6. 전체 QC 실행
-# ---------------------------------------------------------------------------
 
 def main() -> None:
-    """전체 fade pair QC와 strength 분포 QC를 실행하고 결과 파일을 저장합니다."""
+    """전체 fade pair QC와 strength 분포 QC를 실행하고 결과 파일을 저장한다."""
     normal_paths = sorted(NORMAL_DIR.glob("*.wav"))
     fade_in_paths = sorted(FADE_IN_DIR.glob("*.wav"))
     fade_out_paths = sorted(FADE_OUT_DIR.glob("*.wav"))

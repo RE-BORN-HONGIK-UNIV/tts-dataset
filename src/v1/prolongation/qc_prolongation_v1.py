@@ -1,36 +1,5 @@
-"""
-==============================================================================
-qc_prolongation_v1.py — synthetic_v1 prolongation v1 자동 기술 QC
-==============================================================================
-
-[역할]
-- Google Drive synthetic_v1의 prolongation WAV를 수정·삭제하지 않고 검사한다.
-- 파일 수, WAV 읽기 가능 여부, sample rate, channel 수, 길이, peak,
-  clipping 의심, 무음 비율을 확인한다.
-- PASS / REVIEW / FAIL 결과를 CSV와 TXT 요약으로 저장한다.
-
-[입력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\audio\prolongation\
-- G:\내 드라이브\tts_dataset\synthetic_v1\metadata\
-  prolongation_v1_manifest.csv
-
-[출력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\qc\
-  prolongation_v1_technical_qc.csv
-- G:\내 드라이브\tts_dataset\synthetic_v1\qc\
-  prolongation_v1_technical_qc_summary.txt
-
-[판정 원칙]
-- FAIL: 파일 누락, 읽기 실패, 빈 오디오, NaN/Inf, 0초 길이
-- REVIEW: sample rate/channel/peak/무음 비율/길이 분포가 일반 범위에서 벗어남
-- PASS: 자동 기술 검사상 즉시 문제 없음
-- REVIEW는 합성 오류 확정이 아니다. 청취 우선 확인 대상이다.
-- WAV 원본과 manifest는 수정·삭제하지 않는다.
-
-[해석 한계]
-- 이 검사는 자연스럽고 연속적인 연장인지 판정하지 않는다.
-- 연장 위치의 분절·반복·약한 연장 여부는 후속 청취 QC로 판단한다.
-==============================================================================
+"""합성 v1 · 연장 — 파일 수, 형식, 길이, 최대 진폭, 무음을 자동으로 점검한다.
+음성은 고치지 않고 결과만 저장한다.
 """
 
 from __future__ import annotations
@@ -133,12 +102,7 @@ def calculate_silence_ratio(audio: np.ndarray) -> float:
 def get_reference_duration_by_sentence(
     rows: list[dict[str, str]],
 ) -> dict[str, list[float]]:
-    """
-    정상본 길이를 직접 읽지 않고, 연장 WAV 내부의 문장별 중앙값을
-    탐색적 비교 기준으로 쓸 준비를 한다.
-
-    실제 판정은 모든 파일을 먼저 읽은 뒤 문장별 중앙값을 기준으로 한다.
-    """
+    """문장별 길이 비교에 쓸 기준을 준비한다."""
     return {row["filename"]: [] for row in rows}
 
 
@@ -382,6 +346,7 @@ def write_summary(
 
 
 def main() -> None:
+    """명령줄에서 실행하는 전체 과정."""
     paths = get_paths()
 
     if not paths["dataset_root"].exists():

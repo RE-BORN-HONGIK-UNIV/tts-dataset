@@ -1,36 +1,5 @@
-"""
-==============================================================================
-check_prolongation_clipping.py — synthetic_v1 prolongation v1 clipping 정밀 검사
-==============================================================================
-
-[역할]
-- prolongation v1 자동 기술 QC에서 peak >= 0.999로 REVIEW가 된 WAV만 검사한다.
-- 최대 진폭 근처에서 여러 샘플이 연속해 평평하게 유지되는 clipping 의심 구간을 찾는다.
-- WAV를 수정·삭제하지 않고 CSV/TXT 결과만 저장한다.
-
-[입력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\qc\
-  prolongation_v1_technical_qc.csv
-- G:\내 드라이브\tts_dataset\synthetic_v1\audio\prolongation\
-
-[출력]
-- G:\내 드라이브\tts_dataset\synthetic_v1\qc\
-  prolongation_v1_clipping_check.csv
-- G:\내 드라이브\tts_dataset\synthetic_v1\qc\
-  prolongation_v1_clipping_check_summary.txt
-
-[판정 원칙]
-- PASS: peak가 높아도 최대값 근처의 연속 평탄 구간이 없음
-- REVIEW: 최대값 근처의 평탄 구간이 있어 청취 확인 권장
-- FAIL: 파일 읽기 실패 또는 비정상 오디오
-- REVIEW는 실제 왜곡 확정이 아니며, 청취 확인 전 재생성하지 않는다.
-
-[잠정 파라미터]
-- near_full_scale = 0.999
-- min_plateau_ms = 1.0 ms
-- 위 값은 clipping 후보를 보수적으로 찾기 위한 프로젝트 내부 기술 QC 값이며,
-  임상·음향학적 연장 판정 기준이 아니다.
-==============================================================================
+"""합성 v1 · 연장 — 자동 점검에서 최대 진폭이 큰 파일만 clipping을 정밀하게 검사한다.
+음성은 고치지 않고 결과만 저장한다.
 """
 
 from __future__ import annotations
@@ -240,6 +209,7 @@ def write_summary(
 
 
 def main() -> None:
+    """명령줄에서 실행하는 전체 과정."""
     paths = get_paths()
     review_rows = read_review_rows(paths["technical_qc_csv"])
 

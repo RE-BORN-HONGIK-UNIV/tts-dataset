@@ -1,47 +1,6 @@
-"""
-==============================================================================
-generate_prolongation_v1.py — synthetic_v1 연장(prolongation) TTS v1 생성
-==============================================================================
-
-[역할]
-- screening에서 승인된 TTS 화자 71명에 대해, 다화자 파일럿 청취 QC에서
-  동일 (sentence_id, target_id, variant)가 3명 모두 통과한 고정 규칙 5개를
-  적용한 synthetic_v1 연장 WAV를 생성한다.
-- 생성 계획: 5개 규칙 × 승인 화자 71명 = 총 355개.
-- normal_energy 원본 및 로컬 파일럿 WAV는 수정하거나 덮어쓰지 않는다.
-
-[입력]
-- data/_speaker_screening/approved_speakers_v1.csv
-- data/prolong/ 아래의 multispeaker_pilot_manifest.csv
-- repo root의 .env (TYPECAST_API_KEY)
-
-[출력: Google Drive synthetic_v1]
-- audio/prolongation/: 연장 WAV 최대 355개
-- metadata/prolongation_v1_manifest.csv: 파일별 고정 생성 계획
-- metadata/prolongation_v1_generation_log.csv: 생성·skip·실패 이력
-
-[실행]
-- API 호출 없이 입력·경로·355개 계획만 검증:
-    py src\v1\prolongation\generate_prolongation_v1.py --dry-run
-- 실제 TTS 2개만 시험 생성:
-    py src\v1\prolongation\generate_prolongation_v1.py --limit 2
-- 전체 355개 생성:
-    py src\v1\prolongation\generate_prolongation_v1.py
-- 기존 연장 WAV까지 강제 재생성:
-    py src\v1\prolongation\generate_prolongation_v1.py --overwrite
-
-[안전 및 해석 한계]
-- --dry-run은 API 호출, WAV 저장, CSV 저장을 하지 않는다.
-- 기존 prolongation WAV는 기본적으로 skip한다.
-- 연장 라벨은 TTS 입력 텍스트에 적용한 프로젝트 내부 합성 라벨이다.
-- 이 데이터는 실제 불안도, 정신건강 상태, 면접 역량 또는 임상적
-  말더듬·연장을 진단하거나 판정하는 용도가 아니다.
-
-[상세 문서]
-- docs/data_generation.md
-- docs/qc_protocol.md
-- docs/parameter_rationale.md
-==============================================================================
+"""합성 v1 · 연장 — 청취 점검을 통과한 규칙 5개와 목소리 71명으로 연장 음성 355개를 만든다.
+늘인 글자를 TTS가 그대로 읽게 한다. 이미 있는 파일은 건너뛴다.
+실행: python src/v1/prolongation/generate_prolongation_v1.py [--dry-run | --limit N | --overwrite]
 """
 
 from __future__ import annotations
@@ -61,9 +20,7 @@ import soundfile as sf
 from dotenv import load_dotenv
 
 
-# ------------------------------------------------------------------
 # 0. synthetic_v1 공통 설정
-# ------------------------------------------------------------------
 
 SCRIPT_VERSION = "synthetic_v1_prolongation_v1"
 DATASET_VERSION = "synthetic_v1"
@@ -97,9 +54,7 @@ V1_PROLONGATION_RULE_KEYS = [
 ]
 
 
-# ------------------------------------------------------------------
 # 1. 실행 옵션
-# ------------------------------------------------------------------
 
 def parse_args():
     """dry-run, 소량 생성, overwrite 옵션을 읽는다."""
@@ -129,17 +84,10 @@ def parse_args():
     return parser.parse_args()
 
 
-# ------------------------------------------------------------------
 # 2. 프로젝트·Google Drive 경로
-# ------------------------------------------------------------------
 
 def get_paths():
-    """
-    generate_normal_v1.py와 동일한 승인 화자 CSV·Google Drive 구조를 사용한다.
-
-    주의:
-    drive_root는 generate_normal_v1.py의 실제 설정값과 정확히 같아야 한다.
-    """
+    """승인 화자 CSV와 Drive 경로를 정한다(generate_normal_v1.py와 같은 구조)."""
     repo_root = Path(__file__).resolve().parents[3]
 
     approved_speakers_csv = (
@@ -171,9 +119,7 @@ def get_paths():
     }
 
 
-# ------------------------------------------------------------------
 # 3. 일반 CSV 읽기
-# ------------------------------------------------------------------
 
 def read_csv_rows(csv_path: Path, required_columns: set[str]) -> list[dict[str, str]]:
     """UTF-8 BOM CSV를 읽고 필수 열과 비어 있지 않은 행을 검증한다."""
@@ -199,9 +145,7 @@ def read_csv_rows(csv_path: Path, required_columns: set[str]) -> list[dict[str, 
     return rows
 
 
-# ------------------------------------------------------------------
 # 4. 승인 화자 71명 읽기·검증
-# ------------------------------------------------------------------
 
 def load_approved_speakers(csv_path: Path) -> list[dict[str, str]]:
     """approved_speakers_v1.csv에서 screening_status=approved인 71명을 읽는다."""
@@ -268,9 +212,7 @@ def load_approved_speakers(csv_path: Path) -> list[dict[str, str]]:
     return speakers
 
 
-# ------------------------------------------------------------------
 # 5. 파일럿 manifest 자동 탐색
-# ------------------------------------------------------------------
 
 def find_pilot_manifest(pilot_root: Path) -> Path:
     """
@@ -295,21 +237,12 @@ def find_pilot_manifest(pilot_root: Path) -> Path:
     return candidates[0]
 
 
-# ------------------------------------------------------------------
 # 6. 고정 v1 규칙 5개의 입력 텍스트 읽기
-# ------------------------------------------------------------------
 
 def load_v1_rules_from_pilot(
     pilot_manifest_csv: Path,
 ) -> list[dict[str, str]]:
-    """
-    v1에서 사용할 5개 규칙은 V1_PROLONGATION_RULE_KEYS에 명시적으로 고정한다.
-
-    pilot manifest는 각 규칙의 실제 Typecast 입력 문장(variant_text),
-    normal_text, target_original을 읽는 용도로만 사용한다.
-
-    규칙 선택을 QC CSV에서 자동 집계하지 않는다.
-    """
+    """고정한 규칙 5개의 입력 문장을 파일럿 기록에서 읽는다."""
     manifest_rows = read_csv_rows(
         pilot_manifest_csv,
         {
@@ -414,9 +347,7 @@ def load_v1_rules_from_pilot(
     return selected_rules
 
 
-# ------------------------------------------------------------------
 # 7. 71명 × 5개 고정 규칙 생성 계획
-# ------------------------------------------------------------------
 
 def build_plans(
     speakers: list[dict[str, str]],
@@ -471,9 +402,7 @@ def build_plans(
     return plans
 
 
-# ------------------------------------------------------------------
 # 8. WAV 처리: normal v1과 동일
-# ------------------------------------------------------------------
 
 def trim_silence(
     audio: np.ndarray,
@@ -547,9 +476,7 @@ def is_valid_wav(path: Path) -> tuple[bool, dict[str, int | float]]:
         return False, {}
 
 
-# ------------------------------------------------------------------
 # 9. Typecast TTS 합성
-# ------------------------------------------------------------------
 
 def synthesize(client, text: str, voice_id: str) -> tuple[np.ndarray, int, int]:
     """normal v1과 같은 Typecast 설정으로 연장 입력 텍스트를 WAV로 합성한다."""
@@ -604,9 +531,7 @@ def synthesize(client, text: str, voice_id: str) -> tuple[np.ndarray, int, int]:
     raise RuntimeError(f"TTS 실패: {last_error}")
 
 
-# ------------------------------------------------------------------
 # 10. manifest·generation log
-# ------------------------------------------------------------------
 
 MANIFEST_FIELDS = [
     "dataset_version",
@@ -699,9 +624,7 @@ def make_log_row(
     return {field: row.get(field, "") for field in LOG_FIELDS}
 
 
-# ------------------------------------------------------------------
 # 11. 생성 계획 출력
-# ------------------------------------------------------------------
 
 def print_plan_summary(
     paths: dict[str, Path],
@@ -750,11 +673,10 @@ def print_plan_summary(
     print("=" * 78)
 
 
-# ------------------------------------------------------------------
 # 12. 실행
-# ------------------------------------------------------------------
 
 def main() -> None:
+    """명령줄에서 실행하는 전체 과정."""
     args = parse_args()
 
     if args.limit is not None and args.limit <= 0:

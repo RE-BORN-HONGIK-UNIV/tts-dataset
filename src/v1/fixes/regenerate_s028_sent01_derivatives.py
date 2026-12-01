@@ -1,13 +1,5 @@
-r"""
-S028/sent_01 교정 원본 기반 변환 파생본 4개 재생성.
-
-- normal_energy 원본을 읽기만 한다.
-- 기존 파생본 4개를 백업하고 SHA256 일치를 확인한다.
-- 기존 생성 함수를 재사용한다.
-- 새 파일은 qc_review의 고유 실행 폴더에만 생성한다.
-- 최종 audio 파일과 기존 manifest/QC/manual review는 수정하지 않는다.
-- prolongation은 독립 TTS 생성본이므로 처리하지 않는다.
-- tremor는 기존 seed를 단일 파일 작업에서 새로 초기화한다.
+"""합성 v1 · 교정 — S028/sent_01 교정 원본으로 파생본 4개를 다시 만든다(실행이 끝난 1회성 작업).
+새 파일은 qc_review에만 두고, 최종 파일은 apply 스크립트가 바꾼다.
 """
 
 from pathlib import Path
@@ -41,6 +33,7 @@ STRENGTH_MANIFEST = ROOT / "metadata" / "fade_strength_manifest.csv"
 
 
 def sha256(path):
+    """파일 내용이 같은지 비교할 해시를 구한다."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
@@ -49,6 +42,7 @@ def sha256(path):
 
 
 def inspect_wav(path):
+    """음성의 형식과 길이를 읽고, 비었거나 깨진 파일이면 멈춘다."""
     info = sf.info(path)
     audio, sr = sf.read(path, always_2d=True, dtype="float64")
 
@@ -67,6 +61,7 @@ def inspect_wav(path):
 
 
 def write_csv(path, rows):
+    """행 목록을 CSV로 저장한다."""
     with path.open("x", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -74,6 +69,7 @@ def write_csv(path, rows):
 
 
 def main():
+    """명령줄에서 실행하는 전체 과정."""
     source_info = inspect_wav(SOURCE)
 
     if (

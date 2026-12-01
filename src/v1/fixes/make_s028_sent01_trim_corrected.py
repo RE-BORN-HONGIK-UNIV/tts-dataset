@@ -1,10 +1,5 @@
-r"""
-S028/sent_01 원본의 첫 4.4초를 보존한 교정본을 생성한다.
-
-- 4.4초는 사용자 청취 확인으로 선택한 절단 시점이다.
-- 원본 및 기존 파생본은 수정하지 않는다.
-- fade, 음량 보정, 리샘플링은 적용하지 않는다.
-- 교정본과 교정 기록이 존재하면 덮어쓰지 않고 중단한다.
+"""합성 v1 · 교정 — S028/sent_01 원본의 첫 4.4초를 남긴 교정본을 만든다(실행이 끝난 1회성 작업).
+원본은 고치지 않고, 교정본이 이미 있으면 멈춘다.
 """
 
 from pathlib import Path
@@ -28,6 +23,7 @@ CUT_SEC = 4.4
 
 
 def sha256(path):
+    """파일 내용이 같은지 비교할 해시를 구한다."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -36,6 +32,7 @@ def sha256(path):
 
 
 def main():
+    """명령줄에서 실행하는 전체 과정."""
     if not SOURCE.is_file():
         raise FileNotFoundError(f"원본이 없습니다: {SOURCE}")
 
